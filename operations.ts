@@ -11,7 +11,7 @@ import { round } from "./rounding.ts";
  * @throws IncompatibleCurrenciesError if the currencies of the two Money objects do not match.
  */
 export function add(lhs: Money, rhs: Money): Money {
-  if (lhs.currency !== rhs.currency) {
+  if (lhs.currency.code !== rhs.currency.code) {
     throw new IncompatibleCurrenciesError(
       "Cannot add two moneys with different currencies",
     );
@@ -29,7 +29,7 @@ export function add(lhs: Money, rhs: Money): Money {
  * @throws IncompatibleCurrenciesError - If the currencies of the two Money objects do not match.
  */
 export function subtract(lhs: Money, rhs: Money): Money {
-  if (lhs.currency !== rhs.currency) {
+  if (lhs.currency.code !== rhs.currency.code) {
     throw new IncompatibleCurrenciesError(
       "Cannot subtract two moneys with different currencies",
     );
@@ -44,8 +44,13 @@ export function subtract(lhs: Money, rhs: Money): Money {
  * @param money - The Money object containing the amount and currency to be multiplied.
  * @param factor - The number by which to multiply the money amount.
  * @returns A new Money object with the multiplied amount and the same currency.
+ * @throws TypeError if the factor is not a finite number.
  */
 export function multiply(money: Money, factor: number): Money {
+  if (!Number.isFinite(factor)) {
+    throw new TypeError("Factor must be a finite number");
+  }
+
   const multiplied = money.amount * factor;
   const rounded = bankersRounding(multiplied, 0);
 
@@ -60,18 +65,20 @@ export function multiply(money: Money, factor: number): Money {
  *
  * @param money - The Money object to be divided.
  * @param divisor - The number by which to divide the money amount.
- * @returns A new Money object with the divided amount.
+ * @returns A new Money object with the divided amount, rounded to the
+ * nearest integer minor unit.
+ * @throws TypeError if the divisor is not a finite number.
  * @throws DivisionByZeroError - If the divisor is zero.
  */
 export function divide(money: Money, divisor: number): Money {
-  if (divisor === 0.0) {
+  if (!Number.isFinite(divisor)) {
+    throw new TypeError("Divisor must be a finite number");
+  }
+  if (divisor === 0) {
     throw new DivisionByZeroError("Cannot divide by zero");
   }
 
-  return new Money(
-    bankersRounding(money.amount / divisor, money.currency.decimalPlaces),
-    money.currency,
-  );
+  return new Money(round(money.amount / divisor), money.currency);
 }
 
 /**

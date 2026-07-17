@@ -32,12 +32,14 @@ export class Money {
 
   /**
    * Creates an instance of Money.
-   * @param amount - The amount of money.
+   * @param amount - The amount of money, expressed as a safe integer number
+   * of minor currency units (e.g. cents).
    * @param currency - The currency of the money.
+   * @throws TypeError if the amount is not a safe integer.
    */
   constructor(amount: number, currency: Currency) {
-    if (!Number.isInteger(amount) || isNaN(amount)) {
-      throw new TypeError("Amount must be an integer");
+    if (!Number.isSafeInteger(amount)) {
+      throw new TypeError("Amount must be a safe integer");
     }
 
     this._amount = amount;
@@ -58,17 +60,27 @@ export class Money {
   }
 
   /**
-   * asDecimal return the amount of money as its decimal parts: integer part and decimal part
+   * asDecimal returns the amount of money as its decimal parts: a sign and
+   * a non-negative integer part and decimal part.
    *
-   * For example new Money(1234, usd).asDecimal() will return { integer: 12, decimal: 34 }
+   * `integer` and `decimal` are always non-negative; the sign of the
+   * amount is carried separately in `sign` (1 for zero and positive
+   * amounts, -1 for negative amounts).
+   *
+   * For example new Money(1234, usd).asDecimal returns
+   * { sign: 1, integer: 12, decimal: 34 }, and
+   * new Money(-1234, usd).asDecimal returns
+   * { sign: -1, integer: 12, decimal: 34 }.
    */
-  get asDecimal(): { integer: number; decimal: number } {
-    const amount = this._amount;
-    const decimalPlaces = this._currency.decimalPlaces;
-    const integerPart = Math.floor(amount / Math.pow(10, decimalPlaces));
-    const decimalPart = amount % Math.pow(10, decimalPlaces);
+  get asDecimal(): { sign: 1 | -1; integer: number; decimal: number } {
+    const scale = 10 ** this._currency.decimalPlaces;
+    const abs = Math.abs(this._amount);
 
-    return { integer: integerPart, decimal: decimalPart };
+    return {
+      sign: this._amount < 0 ? -1 : 1,
+      integer: Math.floor(abs / scale),
+      decimal: abs % scale,
+    };
   }
 
   /**

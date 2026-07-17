@@ -173,7 +173,7 @@ export const BHD: Currency = {
  */
 export const BIF: Currency = {
   code: Code.BIF,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "Burundian franc",
   symbol: "FBu",
 } as const;
@@ -783,7 +783,7 @@ export const KPW: Currency = {
  */
 export const KRW: Currency = {
   code: Code.KRW,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "South Korean won",
   symbol: "₩",
 } as const;
@@ -793,7 +793,7 @@ export const KRW: Currency = {
  */
 export const KWD: Currency = {
   code: Code.KWD,
-  decimalPlaces: 2,
+  decimalPlaces: 3,
   name: "Kuwaiti dinar",
   symbol: "د.ك",
 } as const;
@@ -823,7 +823,7 @@ export const KZT: Currency = {
  */
 export const LAK: Currency = {
   code: Code.LAK,
-  decimalPlaces: 0,
+  decimalPlaces: 2,
   name: "Lao kip",
   symbol: "₭",
 } as const;
@@ -1483,7 +1483,7 @@ export const UAH: Currency = {
  */
 export const UGX: Currency = {
   code: Code.UGX,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "Ugandan shilling",
   symbol: "Sh",
 } as const;
@@ -1513,7 +1513,7 @@ export const USN: Currency = {
  */
 export const UYI: Currency = {
   code: Code.UYI,
-  decimalPlaces: 3,
+  decimalPlaces: 0,
   name: "Uruguay Peso en Unidades Indexadas (URUIURUI) (funds code)",
   symbol: "UYI",
 } as const;
@@ -1533,7 +1533,7 @@ export const UYU: Currency = {
  */
 export const UYW: Currency = {
   code: Code.UYW,
-  decimalPlaces: 2,
+  decimalPlaces: 4,
   name: "Unidad previsional",
   symbol: "UYW",
 } as const;
@@ -1603,7 +1603,7 @@ export const WST: Currency = {
  */
 export const XAF: Currency = {
   code: Code.XAF,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "CFA franc BEAC",
   symbol: "FCFA",
 } as const;
@@ -1630,10 +1630,14 @@ export const XAU: Currency = {
 
 /**
  * European Composite Unit (EURCO) (bond market unit) (XBA)
+ *
+ * Convention: ISO 4217 lists metal, fund, and special codes (the X-codes)
+ * with no minor unit ("N.A."). Colbert represents those as 0 decimal
+ * places, matching the existing XAU/XAG entries.
  */
 export const XBA: Currency = {
   code: Code.XBA,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "European Composite Unit (EURCO) (bond market unit)",
   symbol: "XBA",
 } as const;
@@ -1643,7 +1647,7 @@ export const XBA: Currency = {
  */
 export const XBB: Currency = {
   code: Code.XBB,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "European Monetary Unit (E.M.U.-6) (bond market unit)",
   symbol: "XBB",
 } as const;
@@ -1653,7 +1657,7 @@ export const XBB: Currency = {
  */
 export const XBC: Currency = {
   code: Code.XBC,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "European Unit of Account 9 (E.U.A.-9) (bond market unit)",
   symbol: "XBC",
 } as const;
@@ -1663,7 +1667,7 @@ export const XBC: Currency = {
  */
 export const XBD: Currency = {
   code: Code.XBD,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "European Unit of Account 17 (E.U.A.-17) (bond market unit)",
   symbol: "XBD",
 } as const;
@@ -1683,7 +1687,7 @@ export const XCD: Currency = {
  */
 export const XDR: Currency = {
   code: Code.XDR,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "Special drawing rights",
   symbol: "XDR",
 } as const;
@@ -1693,7 +1697,7 @@ export const XDR: Currency = {
  */
 export const XOF: Currency = {
   code: Code.XOF,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "CFA franc BCEAO",
   symbol: "CFA",
 } as const;
@@ -1703,7 +1707,7 @@ export const XOF: Currency = {
  */
 export const XPD: Currency = {
   code: Code.XPD,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "Palladium (one troy ounce)",
   symbol: "XPD",
 } as const;
@@ -1713,7 +1717,7 @@ export const XPD: Currency = {
  */
 export const XPF: Currency = {
   code: Code.XPF,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "CFP franc (franc Pacifique)",
   symbol: "CFP",
 } as const;
@@ -1723,7 +1727,7 @@ export const XPF: Currency = {
  */
 export const XPT: Currency = {
   code: Code.XPT,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "Platinum (one troy ounce)",
   symbol: "XPT",
 } as const;
@@ -1733,7 +1737,7 @@ export const XPT: Currency = {
  */
 export const XSU: Currency = {
   code: Code.XSU,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "SUCRE",
   symbol: "XSU",
 } as const;
@@ -1743,7 +1747,7 @@ export const XSU: Currency = {
  */
 export const XTS: Currency = {
   code: Code.XTS,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "Code reserved for testing",
   symbol: "XTS",
 } as const;
@@ -1753,7 +1757,7 @@ export const XTS: Currency = {
  */
 export const XUA: Currency = {
   code: Code.XUA,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "ADB Unit of Account",
   symbol: "XUA",
 } as const;
@@ -1763,7 +1767,7 @@ export const XUA: Currency = {
  */
 export const XXX: Currency = {
   code: Code.XXX,
-  decimalPlaces: 2,
+  decimalPlaces: 0,
   name: "No currency",
   symbol: "XXX",
 } as const;

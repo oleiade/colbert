@@ -1,5 +1,5 @@
-import { assertEquals } from "@std/assert";
-import { EUR, USD } from "./currencies.ts";
+import { assertEquals, assertThrows } from "@std/assert";
+import { EUR, JPY, USD } from "./currencies.ts";
 import { Money } from "./money.ts";
 
 Deno.test("Money.constructor", async (t) => {
@@ -11,21 +11,27 @@ Deno.test("Money.constructor", async (t) => {
   });
 
   await t.step("throws TypeError if amount is not an integer", () => {
-    try {
-      new Money(100.5, USD);
-    } catch (e) {
-      assertEquals(e instanceof TypeError, true);
-      assertEquals((e as TypeError).message, "Amount must be an integer");
-    }
+    assertThrows(
+      () => new Money(100.5, USD),
+      TypeError,
+      "Amount must be a safe integer",
+    );
   });
 
   await t.step("throws TypeError if amount is NaN", () => {
-    try {
-      new Money(NaN, USD);
-    } catch (e) {
-      assertEquals(e instanceof TypeError, true);
-      assertEquals((e as TypeError).message, "Amount must be an integer");
-    }
+    assertThrows(
+      () => new Money(NaN, USD),
+      TypeError,
+      "Amount must be a safe integer",
+    );
+  });
+
+  await t.step("throws TypeError if amount is not a safe integer", () => {
+    assertThrows(
+      () => new Money(2 ** 53, USD),
+      TypeError,
+      "Amount must be a safe integer",
+    );
   });
 });
 
@@ -53,7 +59,7 @@ Deno.test("Money.asDecimal", async (t) => {
 
     const got = m.asDecimal;
 
-    assertEquals(got, { integer: 100, decimal: 25 });
+    assertEquals(got, { sign: 1, integer: 100, decimal: 25 });
   });
 
   await t.step("no decimals in currency with decimals doesn't add them", () => {
@@ -61,7 +67,31 @@ Deno.test("Money.asDecimal", async (t) => {
 
     const got = m.asDecimal;
 
-    assertEquals(got, { integer: 1, decimal: 0 });
+    assertEquals(got, { sign: 1, integer: 1, decimal: 0 });
+  });
+
+  await t.step("negative amounts keep sign separate from the parts", () => {
+    const m = new Money(-1234, USD);
+
+    const got = m.asDecimal;
+
+    assertEquals(got, { sign: -1, integer: 12, decimal: 34 });
+  });
+
+  await t.step("negative amount smaller than one unit", () => {
+    const m = new Money(-34, USD);
+
+    const got = m.asDecimal;
+
+    assertEquals(got, { sign: -1, integer: 0, decimal: 34 });
+  });
+
+  await t.step("currency with no decimal places", () => {
+    const m = new Money(100, JPY);
+
+    const got = m.asDecimal;
+
+    assertEquals(got, { sign: 1, integer: 100, decimal: 0 });
   });
 });
 

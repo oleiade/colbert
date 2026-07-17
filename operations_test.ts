@@ -1,5 +1,5 @@
-import { assertEquals } from "@std/assert";
-import { EUR, USD } from "./currencies.ts";
+import { assertEquals, assertThrows } from "@std/assert";
+import { EUR, JPY, USD } from "./currencies.ts";
 import { Money } from "./money.ts";
 import {
   add,
@@ -30,18 +30,23 @@ Deno.test("add", async (t) => {
       const lhs = new Money(100, USD);
       const rhs = new Money(50, EUR);
 
-      let gotException: unknown = null;
-      try {
-        add(lhs, rhs);
-      } catch (e) {
-        gotException = e;
-      }
-
-      assertEquals(gotException instanceof IncompatibleCurrenciesError, true);
-      assertEquals(
-        (gotException as Error).message,
+      assertThrows(
+        () => add(lhs, rhs),
+        IncompatibleCurrenciesError,
         "Cannot add two moneys with different currencies",
       );
+    },
+  );
+
+  await t.step(
+    "adding two money objects with structurally equal (but not identical) currencies should succeed",
+    () => {
+      const lhs = new Money(100, USD);
+      const rhs = new Money(50, { ...USD });
+
+      const sum = add(lhs, rhs);
+
+      assertEquals(sum.amount, 150);
     },
   );
 });
@@ -66,16 +71,9 @@ Deno.test("subtract", async (t) => {
       const lhs = new Money(100, USD);
       const rhs = new Money(50, EUR);
 
-      let gotException: unknown = null;
-      try {
-        subtract(lhs, rhs);
-      } catch (e) {
-        gotException = e;
-      }
-
-      assertEquals(gotException instanceof IncompatibleCurrenciesError, true);
-      assertEquals(
-        (gotException as Error).message,
+      assertThrows(
+        () => subtract(lhs, rhs),
+        IncompatibleCurrenciesError,
         "Cannot subtract two moneys with different currencies",
       );
     },
@@ -118,21 +116,37 @@ Deno.test("multiply", async (t) => {
       assertEquals(product.currency, USD);
     },
   );
+
+  await t.step("multiplying by NaN throws TypeError", () => {
+    const m = new Money(100, USD);
+
+    assertThrows(
+      () => multiply(m, NaN),
+      TypeError,
+      "Factor must be a finite number",
+    );
+  });
+
+  await t.step("multiplying by Infinity throws TypeError", () => {
+    const m = new Money(100, USD);
+
+    assertThrows(
+      () => multiply(m, Infinity),
+      TypeError,
+      "Factor must be a finite number",
+    );
+  });
 });
 
 Deno.test("divide", async (t) => {
   await t.step("dividing a money object by zero should fail", () => {
     const m = new Money(100, USD);
 
-    let gotException: unknown = null;
-    try {
-      divide(m, 0);
-    } catch (e) {
-      gotException = e;
-    }
-
-    assertEquals(gotException instanceof DivisionByZeroError, true);
-    assertEquals((gotException as Error).message, "Cannot divide by zero");
+    assertThrows(
+      () => divide(m, 0),
+      DivisionByZeroError,
+      "Cannot divide by zero",
+    );
   });
 
   await t.step("dividing a money object by a number should succeed", () => {
@@ -142,6 +156,50 @@ Deno.test("divide", async (t) => {
 
     assertEquals(quotient.amount, 20);
     assertEquals(quotient.currency, USD);
+  });
+
+  await t.step("dividing by NaN throws TypeError", () => {
+    const m = new Money(100, USD);
+
+    assertThrows(
+      () => divide(m, NaN),
+      TypeError,
+      "Divisor must be a finite number",
+    );
+  });
+
+  await t.step("dividing by Infinity throws TypeError", () => {
+    const m = new Money(100, USD);
+
+    assertThrows(
+      () => divide(m, Infinity),
+      TypeError,
+      "Divisor must be a finite number",
+    );
+  });
+
+  await t.step(
+    "dividing a non-exact amount rounds the quotient to integer minor units",
+    () => {
+      assertEquals(divide(new Money(100, USD), 3).amount, 33);
+      assertEquals(divide(new Money(100, USD), 7).amount, 14);
+    },
+  );
+
+  await t.step(
+    "dividing rounds ties to the even neighbor (banker's rounding)",
+    () => {
+      assertEquals(divide(new Money(103, USD), 2).amount, 52);
+      assertEquals(divide(new Money(105, USD), 2).amount, 52);
+    },
+  );
+
+  await t.step("dividing by a negative divisor should succeed", () => {
+    assertEquals(divide(new Money(100, USD), -4).amount, -25);
+  });
+
+  await t.step("dividing a zero-decimal currency amount should succeed", () => {
+    assertEquals(divide(new Money(1000, JPY), 3).amount, 333);
   });
 });
 
