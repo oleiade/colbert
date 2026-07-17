@@ -377,9 +377,9 @@ Deno.test("Money comparisons", async (t) => {
 Deno.test("Money.format", async (t) => {
   const testLocale = "fr-FR";
 
-  await t.step("format ignores zero decimals", () => {
+  await t.step("format renders trailing zeros for a whole amount", () => {
     const m = new Money(1000, USD);
-    const wantFormat = "10 $US";
+    const wantFormat = "10,00 $US";
 
     // Normalize spaces produced by Intl.NumberFormat for comparison
     const gotFormat = m.format(testLocale).replace(/\u00A0/g, " ");
@@ -387,9 +387,9 @@ Deno.test("Money.format", async (t) => {
     assertEquals(gotFormat, wantFormat);
   });
 
-  await t.step("format displays minimum amount of decimals", () => {
+  await t.step("format displays the full decimal places", () => {
     const m = new Money(1020, USD);
-    const wantFormat = "10,2 $US";
+    const wantFormat = "10,20 $US";
 
     // Normalize spaces produced by Intl.NumberFormat for comparison
     const gotFormat = m.format(testLocale).replace(/\u00A0/g, " ");
@@ -405,6 +405,34 @@ Deno.test("Money.format", async (t) => {
     const gotFormat = m.format(testLocale).replace(/\u00A0/g, " ");
 
     assertEquals(gotFormat, wantFormat);
+  });
+
+  await t.step("format defaults to en-US style output", () => {
+    assertEquals(new Money(1050, USD).format("en-US"), "$10.50");
+  });
+
+  await t.step("format renders trailing zeros in en-US too", () => {
+    assertEquals(new Money(1000, USD).format("en-US"), "$10.00");
+  });
+
+  await t.step(
+    "format renders zero-decimal currencies without a decimal point",
+    () => {
+      const gotFormat = new Money(1000, JPY).format("en-US").replace(
+        /\u00A0/g,
+        " ",
+      );
+
+      assertEquals(gotFormat, "¥1,000");
+    },
+  );
+
+  await t.step("format options override colbert's defaults", () => {
+    const gotFormat = new Money(1050, USD).format("en-US", {
+      currencyDisplay: "code",
+    });
+
+    assertEquals(gotFormat.includes("USD"), true);
   });
 });
 

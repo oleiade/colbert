@@ -725,13 +725,46 @@ export class Money {
     return { amount: this._amount, currency: this._currency.code };
   }
 
-  format(locale: string): string {
+  /**
+   * Formats this money as a localized currency string using
+   * `Intl.NumberFormat`. Minimum and maximum fraction digits default to
+   * colbert's currency data (`decimalPlaces`), so trailing zeros always
+   * render (`"$10.50"`, `"$10.00"`) and stay consistent with the rest of
+   * the arithmetic. Pass `options` to override anything, e.g.
+   * `{ currencyDisplay: "code" }`.
+   *
+   * Formats {@linkcode Money.asFloat}, which divides the integer minor-unit
+   * amount by a power of ten; precision can degrade beyond 2^53 minor
+   * units, but the constructor already rejects amounts that large.
+   *
+   * @param locale - A BCP 47 locale tag or list of tags. Optional; when
+   * omitted, the runtime's default locale is used.
+   * @param options - Additional `Intl.NumberFormatOptions`, spread after
+   * colbert's defaults so callers can override any of them, including the
+   * fraction digits.
+   * @returns The formatted currency string.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD, JPY } from "./currencies.ts";
+   *
+   * new Money(1050, USD).format("en-US"); // "$10.50"
+   * new Money(1000, JPY).format("en-US"); // "¥1,000"
+   * new Money(1050, USD).format("en-US", { currencyDisplay: "code" }); // "USD 10.50"
+   * ```
+   */
+  format(
+    locale?: string | string[],
+    options?: Intl.NumberFormatOptions,
+  ): string {
     return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: this._currency.code,
-      minimumFractionDigits: 0,
+      minimumFractionDigits: this._currency.decimalPlaces,
       maximumFractionDigits: this._currency.decimalPlaces,
-    }).format(this._amount / Math.pow(10, this._currency.decimalPlaces));
+      ...options,
+    }).format(this.asFloat);
   }
 }
 
