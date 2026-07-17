@@ -19,10 +19,13 @@ jobs:
           deno-version: v2.x
 
       - name: Check if the code is formatted according to Deno's default formatting conventions
-        run: deno fmt --ignore="**/*.md"
+        run: deno fmt --check --ignore="**/*.md"
 
       - name: Scan the code for syntax errors and style issues.
         run: deno lint
 
       - name: Run all test files in the repository
         run: deno test --allow-all
+
+      - name: Dry-run publish to catch slow-type and metadata errors
+        run: deno publish --dry-run

@@ -1,4 +1,4 @@
-import { bankersRounding, divide, multiply } from "./operations.ts";
+import { multiply } from "./operations.ts";
 import type { Currency } from "./currency.ts";
 
 /**

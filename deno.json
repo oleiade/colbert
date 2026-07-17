@@ -4,7 +4,8 @@
   "exports": "./mod.ts",
   "license": "MIT",
   "tasks": {
-    "dev": "deno run --watch main.ts"
+    "test": "deno test",
+    "check": "deno fmt --check --ignore=\"**/*.md\" && deno lint && deno check mod.ts && deno test"
   },
   "imports": {
     "@std/assert": "jsr:@std/assert@1"

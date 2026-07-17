@@ -1,5 +1,6 @@
 import { Money } from "./money.ts";
-import { DivisionByZeroError, IncompatibleCurrenciesError } from "./mod.ts";
+import { DivisionByZeroError, IncompatibleCurrenciesError } from "./errors.ts";
+import { round } from "./rounding.ts";
 
 /**
  * Adds two Money objects together.
@@ -74,41 +75,9 @@ export function divide(money: Money, divisor: number): Money {
 }
 
 /**
- * Performs banker's rounding on a given number.
- *
- * Banker's rounding, also known as round half to even, is a method of rounding
- * which minimizes rounding errors that can accumulate when adding rounded numbers
- * together repeatedly. It rounds to the nearest even number when the number to be
- * rounded is exactly halfway between two numbers.
- *
- * @param value - The number to be rounded.
- * @param decimalPlaces - The number of decimal places to round to.
- * @returns The number rounded using banker's rounding.
+ * @deprecated Use {@linkcode round} with mode "half-even" instead.
  */
 export function bankersRounding(value: number, decimalPlaces: number): number {
-  // Multiplier to shift the decimal point for rounding
   const multiplier = 10 ** decimalPlaces;
-
-  // Scale the value to the specified decimal places and fix floating point precision issues
-  const scaledValue = +(decimalPlaces ? value * multiplier : value).toFixed(8);
-
-  // Integer part of the scaled value
-  const integerPart = Math.floor(scaledValue);
-
-  // Fractional part of the scaled value
-  const fractionalPart = scaledValue - integerPart;
-
-  // Small epsilon value to handle floating point arithmetic issues
-  const epsilon = 1e-8;
-
-  // Determine the rounded value using banker's rounding
-  const roundedValue =
-    fractionalPart > 0.5 - epsilon && fractionalPart < 0.5 + epsilon
-      ? integerPart % 2 === 0
-        ? integerPart // If integer part is even, keep it
-        : integerPart + 1 // If integer part is odd, round up to next even number
-      : Math.round(scaledValue); // Otherwise, use standard rounding
-
-  // Scale back the rounded value to the original decimal places
-  return decimalPlaces ? roundedValue / multiplier : roundedValue;
+  return round(value * multiplier) / multiplier;
 }
