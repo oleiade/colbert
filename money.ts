@@ -1,5 +1,6 @@
 import { multiply } from "./operations.ts";
 import type { Currency } from "./currency.ts";
+import { IncompatibleCurrenciesError } from "./errors.ts";
 
 /**
  * Represents a monetary value with a specific currency.
@@ -47,6 +48,23 @@ export class Money {
   }
 
   /**
+   * Throws if `other` does not share this money's currency code. Used
+   * internally by every method that combines or orders two Money values.
+   *
+   * @param other - The Money to compare currencies against.
+   * @param verb - The action being attempted, used to phrase the error
+   * message (e.g. "compare", "add").
+   * @throws IncompatibleCurrenciesError if the currency codes differ.
+   */
+  private assertSameCurrency(other: Money, verb: string): void {
+    if (this._currency.code !== other.currency.code) {
+      throw new IncompatibleCurrenciesError(
+        `Cannot ${verb} two moneys with different currencies`,
+      );
+    }
+  }
+
+  /**
    * Returns the amount of money.
    *
    * @returns The amount of money.
@@ -90,6 +108,134 @@ export class Money {
    */
   get currency(): Currency {
     return this._currency;
+  }
+
+  /**
+   * Checks whether this money is equal to `other`: same currency code and
+   * same amount. Unlike {@linkcode Money.compare}, a currency mismatch
+   * returns `false` rather than throwing.
+   *
+   * @param other - The Money to compare against.
+   * @returns True if both the currency code and the amount match.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD, EUR } from "./currencies.ts";
+   *
+   * new Money(100, USD).equals(new Money(100, USD)); // true
+   * new Money(100, USD).equals(new Money(100, EUR)); // false, no throw
+   * ```
+   */
+  equals(other: Money): boolean {
+    return this._currency.code === other.currency.code &&
+      this._amount === other.amount;
+  }
+
+  /**
+   * Compares this money to `other`, both of which must share a currency
+   * code.
+   *
+   * @param other - The Money to compare against.
+   * @returns -1 if this amount is less than `other`'s, 1 if greater, 0 if
+   * equal.
+   * @throws IncompatibleCurrenciesError if the currency codes differ.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(100, USD).compare(new Money(50, USD)); // 1
+   * new Money(50, USD).compare(new Money(100, USD)); // -1
+   * new Money(100, USD).compare(new Money(100, USD)); // 0
+   * ```
+   */
+  compare(other: Money): -1 | 0 | 1 {
+    this.assertSameCurrency(other, "compare");
+
+    if (this._amount < other.amount) return -1;
+    if (this._amount > other.amount) return 1;
+    return 0;
+  }
+
+  /**
+   * Checks whether this money is strictly less than `other`.
+   *
+   * @throws IncompatibleCurrenciesError if the currency codes differ.
+   */
+  lessThan(other: Money): boolean {
+    return this.compare(other) === -1;
+  }
+
+  /**
+   * Checks whether this money is less than or equal to `other`.
+   *
+   * @throws IncompatibleCurrenciesError if the currency codes differ.
+   */
+  lessThanOrEqual(other: Money): boolean {
+    return this.compare(other) !== 1;
+  }
+
+  /**
+   * Checks whether this money is strictly greater than `other`.
+   *
+   * @throws IncompatibleCurrenciesError if the currency codes differ.
+   */
+  greaterThan(other: Money): boolean {
+    return this.compare(other) === 1;
+  }
+
+  /**
+   * Checks whether this money is greater than or equal to `other`.
+   *
+   * @throws IncompatibleCurrenciesError if the currency codes differ.
+   */
+  greaterThanOrEqual(other: Money): boolean {
+    return this.compare(other) !== -1;
+  }
+
+  /**
+   * Checks whether the amount is exactly zero.
+   */
+  isZero(): boolean {
+    return this._amount === 0;
+  }
+
+  /**
+   * Checks whether the amount is strictly positive. Zero is neither
+   * positive nor negative: `new Money(0, USD).isPositive()` is `false`.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(5, USD).isPositive(); // true
+   * new Money(0, USD).isPositive(); // false, zero is neither
+   * new Money(-5, USD).isPositive(); // false
+   * ```
+   */
+  isPositive(): boolean {
+    return this._amount > 0;
+  }
+
+  /**
+   * Checks whether the amount is strictly negative. Zero is neither
+   * positive nor negative: `new Money(0, USD).isNegative()` is `false`.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(-5, USD).isNegative(); // true
+   * new Money(0, USD).isNegative(); // false, zero is neither
+   * new Money(5, USD).isNegative(); // false
+   * ```
+   */
+  isNegative(): boolean {
+    return this._amount < 0;
   }
 
   /**

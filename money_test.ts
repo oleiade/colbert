@@ -1,6 +1,7 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import { EUR, JPY, USD } from "./currencies.ts";
 import { Money } from "./money.ts";
+import { IncompatibleCurrenciesError } from "./errors.ts";
 
 Deno.test("Money.constructor", async (t) => {
   await t.step("creates a Money object with an integer amount", () => {
@@ -149,6 +150,98 @@ Deno.test("Money.percent", async (t) => {
       }
     },
   );
+});
+
+Deno.test("Money comparisons", async (t) => {
+  await t.step("equals is true for same currency and amount", () => {
+    assertEquals(new Money(100, USD).equals(new Money(100, USD)), true);
+  });
+
+  await t.step("equals is false for different amount", () => {
+    assertEquals(new Money(100, USD).equals(new Money(50, USD)), false);
+  });
+
+  await t.step("equals is false for different currency, no throw", () => {
+    assertEquals(new Money(100, USD).equals(new Money(100, EUR)), false);
+  });
+
+  await t.step("equals treats spread-copy currencies as equal", () => {
+    assertEquals(
+      new Money(100, USD).equals(new Money(100, { ...USD })),
+      true,
+    );
+  });
+
+  await t.step("compare returns 1 when this is greater", () => {
+    assertEquals(new Money(100, USD).compare(new Money(50, USD)), 1);
+  });
+
+  await t.step("compare returns -1 when this is smaller", () => {
+    assertEquals(new Money(50, USD).compare(new Money(100, USD)), -1);
+  });
+
+  await t.step("compare returns 0 when equal", () => {
+    assertEquals(new Money(100, USD).compare(new Money(100, USD)), 0);
+  });
+
+  await t.step("compare throws on currency mismatch", () => {
+    assertThrows(
+      () => new Money(100, USD).compare(new Money(100, EUR)),
+      IncompatibleCurrenciesError,
+      "Cannot compare two moneys with different currencies",
+    );
+  });
+
+  await t.step("ordering helpers truth table: 100 vs 50", () => {
+    const bigger = new Money(100, USD);
+    const smaller = new Money(50, USD);
+
+    assertEquals(bigger.lessThan(smaller), false);
+    assertEquals(smaller.lessThan(bigger), true);
+
+    assertEquals(bigger.lessThanOrEqual(smaller), false);
+    assertEquals(smaller.lessThanOrEqual(bigger), true);
+
+    assertEquals(bigger.greaterThan(smaller), true);
+    assertEquals(smaller.greaterThan(bigger), false);
+
+    assertEquals(bigger.greaterThanOrEqual(smaller), true);
+    assertEquals(smaller.greaterThanOrEqual(bigger), false);
+  });
+
+  await t.step("ordering helpers truth table: 100 vs 100", () => {
+    const a = new Money(100, USD);
+    const b = new Money(100, USD);
+
+    assertEquals(a.lessThan(b), false);
+    assertEquals(a.lessThanOrEqual(b), true);
+    assertEquals(a.greaterThan(b), false);
+    assertEquals(a.greaterThanOrEqual(b), true);
+  });
+
+  await t.step("isZero/isPositive/isNegative on zero", () => {
+    const m = new Money(0, USD);
+
+    assertEquals(m.isZero(), true);
+    assertEquals(m.isPositive(), false);
+    assertEquals(m.isNegative(), false);
+  });
+
+  await t.step("isZero/isPositive/isNegative on positive amount", () => {
+    const m = new Money(5, USD);
+
+    assertEquals(m.isZero(), false);
+    assertEquals(m.isPositive(), true);
+    assertEquals(m.isNegative(), false);
+  });
+
+  await t.step("isZero/isPositive/isNegative on negative amount", () => {
+    const m = new Money(-5, USD);
+
+    assertEquals(m.isZero(), false);
+    assertEquals(m.isPositive(), false);
+    assertEquals(m.isNegative(), true);
+  });
 });
 
 Deno.test("Money.format", async (t) => {
