@@ -1,6 +1,6 @@
-import { Money } from "./money.ts";
-import { DivisionByZeroError, IncompatibleCurrenciesError } from "./errors.ts";
+import type { Money } from "./money.ts";
 import { round } from "./rounding.ts";
+import type { RoundingMode } from "./rounding.ts";
 
 /**
  * Adds two Money objects together.
@@ -11,13 +11,7 @@ import { round } from "./rounding.ts";
  * @throws IncompatibleCurrenciesError if the currencies of the two Money objects do not match.
  */
 export function add(lhs: Money, rhs: Money): Money {
-  if (lhs.currency.code !== rhs.currency.code) {
-    throw new IncompatibleCurrenciesError(
-      "Cannot add two moneys with different currencies",
-    );
-  }
-
-  return new Money(lhs.amount + rhs.amount, lhs.currency);
+  return lhs.add(rhs);
 }
 
 /**
@@ -29,13 +23,7 @@ export function add(lhs: Money, rhs: Money): Money {
  * @throws IncompatibleCurrenciesError - If the currencies of the two Money objects do not match.
  */
 export function subtract(lhs: Money, rhs: Money): Money {
-  if (lhs.currency.code !== rhs.currency.code) {
-    throw new IncompatibleCurrenciesError(
-      "Cannot subtract two moneys with different currencies",
-    );
-  }
-
-  return new Money(lhs.amount - rhs.amount, lhs.currency);
+  return lhs.subtract(rhs);
 }
 
 /**
@@ -43,21 +31,16 @@ export function subtract(lhs: Money, rhs: Money): Money {
  *
  * @param money - The Money object containing the amount and currency to be multiplied.
  * @param factor - The number by which to multiply the money amount.
+ * @param mode - The rounding mode applied to the fractional result. Defaults to "half-even".
  * @returns A new Money object with the multiplied amount and the same currency.
  * @throws TypeError if the factor is not a finite number.
  */
-export function multiply(money: Money, factor: number): Money {
-  if (!Number.isFinite(factor)) {
-    throw new TypeError("Factor must be a finite number");
-  }
-
-  const multiplied = money.amount * factor;
-  const rounded = bankersRounding(multiplied, 0);
-
-  return new Money(
-    rounded,
-    money.currency,
-  );
+export function multiply(
+  money: Money,
+  factor: number,
+  mode?: RoundingMode,
+): Money {
+  return money.multiply(factor, mode);
 }
 
 /**
@@ -65,20 +48,18 @@ export function multiply(money: Money, factor: number): Money {
  *
  * @param money - The Money object to be divided.
  * @param divisor - The number by which to divide the money amount.
+ * @param mode - The rounding mode applied to the fractional result. Defaults to "half-even".
  * @returns A new Money object with the divided amount, rounded to the
  * nearest integer minor unit.
  * @throws TypeError if the divisor is not a finite number.
  * @throws DivisionByZeroError - If the divisor is zero.
  */
-export function divide(money: Money, divisor: number): Money {
-  if (!Number.isFinite(divisor)) {
-    throw new TypeError("Divisor must be a finite number");
-  }
-  if (divisor === 0) {
-    throw new DivisionByZeroError("Cannot divide by zero");
-  }
-
-  return new Money(round(money.amount / divisor), money.currency);
+export function divide(
+  money: Money,
+  divisor: number,
+  mode?: RoundingMode,
+): Money {
+  return money.divide(divisor, mode);
 }
 
 /**

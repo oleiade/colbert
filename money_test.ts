@@ -1,7 +1,7 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import { EUR, JPY, USD } from "./currencies.ts";
 import { Money } from "./money.ts";
-import { IncompatibleCurrenciesError } from "./errors.ts";
+import { DivisionByZeroError, IncompatibleCurrenciesError } from "./errors.ts";
 
 Deno.test("Money.constructor", async (t) => {
   await t.step("creates a Money object with an integer amount", () => {
@@ -133,23 +133,130 @@ Deno.test("Money.percent", async (t) => {
     },
   );
 
-  await t.step(
-    "throws RangeError if the percent is not between 0 and 100",
-    () => {
-      const m = new Money(100, USD);
-      const percent = 101;
+  await t.step("percent allows values above 100 (markup)", () => {
+    const m = new Money(1000, USD);
 
-      try {
-        m.percent(percent);
-      } catch (e) {
-        assertEquals(e instanceof RangeError, true);
-        assertEquals(
-          (e as RangeError).message,
-          "Percent must be between 0 and 100",
-        );
-      }
-    },
-  );
+    assertEquals(m.percent(150).amount, 1500);
+  });
+
+  await t.step("percent allows negative values (discount)", () => {
+    const m = new Money(1000, USD);
+
+    assertEquals(m.percent(-10).amount, -100);
+  });
+
+  await t.step("percent throws TypeError if percent is not finite", () => {
+    const m = new Money(1000, USD);
+
+    assertThrows(
+      () => m.percent(NaN),
+      TypeError,
+      "Percent must be a finite number",
+    );
+  });
+});
+
+Deno.test("Money arithmetic", async (t) => {
+  await t.step("add returns the sum in a new instance", () => {
+    const lhs = new Money(100, USD);
+    const rhs = new Money(50, USD);
+
+    assertEquals(lhs.add(rhs).amount, 150);
+  });
+
+  await t.step("add throws on currency mismatch", () => {
+    assertThrows(
+      () => new Money(100, USD).add(new Money(50, EUR)),
+      IncompatibleCurrenciesError,
+      "Cannot add two moneys with different currencies",
+    );
+  });
+
+  await t.step("subtract returns the difference in a new instance", () => {
+    const lhs = new Money(100, USD);
+    const rhs = new Money(50, USD);
+
+    assertEquals(lhs.subtract(rhs).amount, 50);
+  });
+
+  await t.step("subtract throws on currency mismatch", () => {
+    assertThrows(
+      () => new Money(100, USD).subtract(new Money(50, EUR)),
+      IncompatibleCurrenciesError,
+      "Cannot subtract two moneys with different currencies",
+    );
+  });
+
+  await t.step("multiply throws TypeError for a non-finite factor", () => {
+    assertThrows(
+      () => new Money(100, USD).multiply(NaN),
+      TypeError,
+      "Factor must be a finite number",
+    );
+  });
+
+  await t.step("divide throws TypeError for a non-finite divisor", () => {
+    assertThrows(
+      () => new Money(100, USD).divide(Infinity),
+      TypeError,
+      "Divisor must be a finite number",
+    );
+  });
+
+  await t.step("divide throws DivisionByZeroError for a zero divisor", () => {
+    assertThrows(
+      () => new Money(100, USD).divide(0),
+      DivisionByZeroError,
+      "Cannot divide by zero",
+    );
+  });
+
+  await t.step("chains fluently across operations", () => {
+    const result = new Money(1000, USD)
+      .add(new Money(500, USD))
+      .multiply(2)
+      .divide(4);
+
+    assertEquals(result.amount, 750);
+  });
+
+  await t.step("operations do not mutate the receiver", () => {
+    const m = new Money(1000, USD);
+
+    m.add(new Money(500, USD));
+
+    assertEquals(m.amount, 1000);
+  });
+
+  await t.step("divide threads the rounding mode", () => {
+    assertEquals(new Money(105, USD).divide(2).amount, 52);
+    assertEquals(
+      new Money(105, USD).divide(2, "half-away-from-zero").amount,
+      53,
+    );
+  });
+
+  await t.step("multiply threads the rounding mode", () => {
+    assertEquals(new Money(1, USD).multiply(0.5, "ceil").amount, 1);
+  });
+
+  await t.step("negate flips the sign", () => {
+    assertEquals(new Money(100, USD).negate().amount, -100);
+    assertEquals(new Money(-100, USD).negate().amount, 100);
+  });
+
+  await t.step("negate of zero is zero, not negative zero", () => {
+    const result = new Money(0, USD).negate();
+
+    assertEquals(result.amount, 0);
+    assertEquals(Object.is(result.amount, 0), true);
+  });
+
+  await t.step("abs returns the absolute value", () => {
+    assertEquals(new Money(100, USD).abs().amount, 100);
+    assertEquals(new Money(-100, USD).abs().amount, 100);
+    assertEquals(new Money(0, USD).abs().amount, 0);
+  });
 });
 
 Deno.test("Money comparisons", async (t) => {

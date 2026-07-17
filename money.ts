@@ -1,6 +1,6 @@
-import { multiply } from "./operations.ts";
 import type { Currency } from "./currency.ts";
-import { IncompatibleCurrenciesError } from "./errors.ts";
+import { DivisionByZeroError, IncompatibleCurrenciesError } from "./errors.ts";
+import { round, type RoundingMode } from "./rounding.ts";
 
 /**
  * Represents a monetary value with a specific currency.
@@ -108,6 +108,106 @@ export class Money {
    */
   get currency(): Currency {
     return this._currency;
+  }
+
+  /**
+   * Adds `other` to this money, returning a new Money instance. Both
+   * operands must share a currency code; the result carries the same
+   * currency as `this`.
+   *
+   * @param other - The Money to add.
+   * @returns A new Money instance holding the sum.
+   * @throws IncompatibleCurrenciesError if the currency codes differ.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(100, USD).add(new Money(50, USD)).amount; // 150
+   * ```
+   */
+  add(other: Money): Money {
+    this.assertSameCurrency(other, "add");
+    return new Money(this._amount + other.amount, this._currency);
+  }
+
+  /**
+   * Subtracts `other` from this money, returning a new Money instance.
+   * Both operands must share a currency code; the result carries the same
+   * currency as `this`.
+   *
+   * @param other - The Money to subtract.
+   * @returns A new Money instance holding the difference.
+   * @throws IncompatibleCurrenciesError if the currency codes differ.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(100, USD).subtract(new Money(50, USD)).amount; // 50
+   * ```
+   */
+  subtract(other: Money): Money {
+    this.assertSameCurrency(other, "subtract");
+    return new Money(this._amount - other.amount, this._currency);
+  }
+
+  /**
+   * Multiplies this money by `factor`, rounding the fractional result to
+   * an integer minor unit using `mode`.
+   *
+   * @param factor - The multiplier. Must be a finite number.
+   * @param mode - The rounding mode applied to the fractional result.
+   * Defaults to "half-even".
+   * @returns A new Money instance holding the product.
+   * @throws TypeError if `factor` is not a finite number.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(1000, USD).multiply(2.5).amount; // 2500
+   * ```
+   */
+  multiply(factor: number, mode: RoundingMode = "half-even"): Money {
+    if (!Number.isFinite(factor)) {
+      throw new TypeError("Factor must be a finite number");
+    }
+
+    return new Money(round(this._amount * factor, mode), this._currency);
+  }
+
+  /**
+   * Divides this money by `divisor`, rounding the quotient to an integer
+   * minor unit using `mode`.
+   *
+   * @param divisor - The divisor. Must be a finite, non-zero number.
+   * @param mode - The rounding mode applied to the fractional result.
+   * Defaults to "half-even".
+   * @returns A new Money instance holding the quotient.
+   * @throws TypeError if `divisor` is not a finite number.
+   * @throws DivisionByZeroError if `divisor` is zero.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(100, USD).divide(3).amount; // 33
+   * ```
+   */
+  divide(divisor: number, mode: RoundingMode = "half-even"): Money {
+    if (!Number.isFinite(divisor)) {
+      throw new TypeError("Divisor must be a finite number");
+    }
+    if (divisor === 0) {
+      throw new DivisionByZeroError("Cannot divide by zero");
+    }
+
+    return new Money(round(this._amount / divisor, mode), this._currency);
   }
 
   /**
@@ -239,17 +339,64 @@ export class Money {
   }
 
   /**
-   * Calculates a percentage of the monetary amount.
-   * @param percent - The percentage to calculate (must be between 0 and 100).
-   * @returns A new Money instance representing the calculated percentage of the original amount.
-   * @throws RangeError if the percent is not between 0 and 100.
+   * Calculates a percentage of this money, routed through
+   * {@linkcode Money.multiply} so float noise is absorbed by the rounding
+   * snap. Unrestricted: percentages above 100 (markups) and negative
+   * percentages (discounts, adjustments) are both valid.
+   *
+   * @param percent - The percentage to calculate. Must be a finite number.
+   * @param mode - The rounding mode applied to the fractional result.
+   * Defaults to "half-even".
+   * @returns A new Money instance representing `percent`% of this amount.
+   * @throws TypeError if `percent` is not a finite number.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(1000, USD).percent(150).amount; // 1500
+   * new Money(1000, USD).percent(-10).amount; // -100
+   * ```
    */
-  percent(percent: number): Money {
-    if (percent < 0 || percent > 100) {
-      throw new RangeError("Percent must be between 0 and 100");
+  percent(percent: number, mode: RoundingMode = "half-even"): Money {
+    if (!Number.isFinite(percent)) {
+      throw new TypeError("Percent must be a finite number");
     }
 
-    return multiply(this, percent / 100);
+    return this.multiply(percent / 100, mode);
+  }
+
+  /**
+   * Returns a new Money with the sign of the amount flipped. Zero maps to
+   * zero, not negative zero.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(100, USD).negate().amount; // -100
+   * new Money(0, USD).negate().amount; // 0
+   * ```
+   */
+  negate(): Money {
+    return new Money(-this._amount || 0, this._currency);
+  }
+
+  /**
+   * Returns a new Money with the absolute value of the amount.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(-100, USD).abs().amount; // 100
+   * ```
+   */
+  abs(): Money {
+    return new Money(Math.abs(this._amount), this._currency);
   }
 
   format(locale: string): string {
