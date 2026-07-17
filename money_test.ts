@@ -1,7 +1,12 @@
 import { assertEquals, assertThrows } from "@std/assert";
-import { EUR, JPY, USD } from "./currencies.ts";
+import type { Code } from "./currency.ts";
+import { BHD, EUR, JPY, USD } from "./currencies.ts";
 import { Money } from "./money.ts";
-import { DivisionByZeroError, IncompatibleCurrenciesError } from "./errors.ts";
+import {
+  DivisionByZeroError,
+  IncompatibleCurrenciesError,
+  UnknownCurrencyError,
+} from "./errors.ts";
 
 Deno.test("Money.constructor", async (t) => {
   await t.step("creates a Money object with an integer amount", () => {
@@ -32,6 +37,24 @@ Deno.test("Money.constructor", async (t) => {
       () => new Money(2 ** 53, USD),
       TypeError,
       "Amount must be a safe integer",
+    );
+  });
+
+  await t.step("accepts an ISO 4217 code string in place of a Currency", () => {
+    assertEquals(new Money(100, "USD").currency.code, "USD");
+  });
+
+  await t.step(
+    "resolves a lowercase code string at runtime (type only admits uppercase)",
+    () => {
+      assertEquals(new Money(100, "usd" as Code).currency.code, "USD");
+    },
+  );
+
+  await t.step("throws UnknownCurrencyError for an unknown code string", () => {
+    assertThrows(
+      () => new Money(100, "ZZZ" as Code),
+      UnknownCurrencyError,
     );
   });
 });
@@ -382,5 +405,202 @@ Deno.test("Money.format", async (t) => {
     const gotFormat = m.format(testLocale).replace(/\u00A0/g, " ");
 
     assertEquals(gotFormat, wantFormat);
+  });
+});
+
+Deno.test("Money.parse", async (t) => {
+  const cases: Array<[input: string, expected: number]> = [
+    ["10.50", 1050],
+    ["10.5", 1050],
+    ["10", 1000],
+    ["+10.50", 1050],
+    ["-0.34", -34],
+    ["0.005", 0],
+    ["0.015", 2],
+    ["10.505", 1050],
+    ["10.515", 1052],
+    ["10.5051", 1051],
+    ["10.5049", 1050],
+  ];
+
+  for (const [input, expected] of cases) {
+    await t.step(`parses "${input}" (USD, half-even) to ${expected}`, () => {
+      assertEquals(Money.parse(input, USD).amount, expected);
+    });
+  }
+
+  await t.step('"10.005" with mode "half-away-from-zero" is 1001', () => {
+    assertEquals(
+      Money.parse("10.005", USD, "half-away-from-zero").amount,
+      1001,
+    );
+  });
+
+  await t.step('"-10.005" with mode "floor" is -1001', () => {
+    assertEquals(Money.parse("-10.005", USD, "floor").amount, -1001);
+  });
+
+  await t.step('"-10.005" with mode "trunc" is -1000', () => {
+    assertEquals(Money.parse("-10.005", USD, "trunc").amount, -1000);
+  });
+
+  await t.step('"100" JPY is 100', () => {
+    assertEquals(Money.parse("100", JPY).amount, 100);
+  });
+
+  await t.step('"100.5" JPY ties to even (100)', () => {
+    assertEquals(Money.parse("100.5", JPY).amount, 100);
+  });
+
+  await t.step('"101.5" JPY ties to even (102)', () => {
+    assertEquals(Money.parse("101.5", JPY).amount, 102);
+  });
+
+  await t.step('"12.3456" BHD (3 dp) rounds above half to 12346', () => {
+    assertEquals(Money.parse("12.3456", BHD).amount, 12346);
+  });
+
+  const rejects = [
+    "",
+    "1,000.00",
+    "10.00 USD",
+    "$10",
+    ".5",
+    "10.",
+    "1e5",
+    "NaN",
+  ];
+
+  for (const input of rejects) {
+    await t.step(`rejects "${input}" with SyntaxError`, () => {
+      assertThrows(
+        () => Money.parse(input, USD),
+        SyntaxError,
+        `Invalid monetary amount: "${input}"`,
+      );
+    });
+  }
+
+  await t.step(
+    "throws UnknownCurrencyError for an unknown currency code",
+    () => {
+      assertThrows(
+        () => Money.parse("10", "ZZZ" as Code),
+        UnknownCurrencyError,
+      );
+    },
+  );
+});
+
+Deno.test("Money.fromDecimal", async (t) => {
+  await t.step("converts a simple decimal", () => {
+    assertEquals(Money.fromDecimal(10.5, USD).amount, 1050);
+  });
+
+  await t.step("absorbs float addition noise exactly", () => {
+    assertEquals(Money.fromDecimal(0.1 + 0.2, USD).amount, 30);
+  });
+
+  await t.step("ties on the kept digits round to even", () => {
+    assertEquals(Money.fromDecimal(-12.345, USD).amount, -1234);
+  });
+
+  await t.step("zero-decimal currency", () => {
+    assertEquals(Money.fromDecimal(10, JPY).amount, 10);
+  });
+
+  await t.step("throws TypeError for NaN", () => {
+    assertThrows(
+      () => Money.fromDecimal(NaN, USD),
+      TypeError,
+      "Value must be a finite number",
+    );
+  });
+
+  await t.step("throws TypeError for Infinity", () => {
+    assertThrows(
+      () => Money.fromDecimal(Infinity, USD),
+      TypeError,
+      "Value must be a finite number",
+    );
+  });
+});
+
+Deno.test("Money.toString", async (t) => {
+  await t.step("renders decimal places and the currency code", () => {
+    assertEquals(new Money(1050, USD).toString(), "10.50 USD");
+  });
+
+  await t.step("renders negative amounts with a leading minus", () => {
+    assertEquals(new Money(-34, USD).toString(), "-0.34 USD");
+  });
+
+  await t.step("renders zero with full decimal places", () => {
+    assertEquals(new Money(0, USD).toString(), "0.00 USD");
+  });
+
+  await t.step("renders zero-decimal currencies with no decimal point", () => {
+    assertEquals(new Money(100, JPY).toString(), "100 JPY");
+  });
+
+  await t.step("renders three-decimal currencies", () => {
+    assertEquals(new Money(12345, BHD).toString(), "12.345 BHD");
+  });
+
+  await t.step("template literal interpolation calls toString", () => {
+    assertEquals(`${new Money(1050, USD)}`, "10.50 USD");
+  });
+});
+
+Deno.test("Money JSON round trip", async (t) => {
+  await t.step(
+    "toJSON/JSON.stringify produces amount and currency code",
+    () => {
+      assertEquals(
+        JSON.stringify(new Money(1050, USD)),
+        '{"amount":1050,"currency":"USD"}',
+      );
+    },
+  );
+
+  await t.step("fromJSON reconstructs an equal Money", () => {
+    const original = new Money(1050, USD);
+    const roundTripped = Money.fromJSON(JSON.parse(JSON.stringify(original)));
+
+    assertEquals(roundTripped.equals(original), true);
+  });
+
+  await t.step("fromJSON throws TypeError for a non-integer amount", () => {
+    assertThrows(
+      () => Money.fromJSON({ amount: 10.5, currency: "USD" }),
+      TypeError,
+      "Invalid Money JSON",
+    );
+  });
+
+  await t.step(
+    "fromJSON throws UnknownCurrencyError for an unknown currency code",
+    () => {
+      assertThrows(
+        () => Money.fromJSON({ amount: 100, currency: "ZZZ" }),
+        UnknownCurrencyError,
+      );
+    },
+  );
+
+  await t.step("fromJSON throws TypeError for null", () => {
+    assertThrows(
+      () => Money.fromJSON(null),
+      TypeError,
+      "Invalid Money JSON",
+    );
+  });
+
+  await t.step("fromJSON throws TypeError for a non-object", () => {
+    assertThrows(
+      () => Money.fromJSON("x"),
+      TypeError,
+      "Invalid Money JSON",
+    );
   });
 });

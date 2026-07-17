@@ -26,3 +26,20 @@ export class DivisionByZeroError extends Error {
     this.name = "DivisionByZeroError";
   }
 }
+
+/**
+ * Custom error class representing an unrecognized currency code.
+ *
+ * @extends {Error}
+ *
+ * @example
+ * ```typescript
+ * throw new UnknownCurrencyError("Unknown currency code: ZZZ");
+ * ```
+ */
+export class UnknownCurrencyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnknownCurrencyError";
+  }
+}

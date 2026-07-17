@@ -1,4 +1,5 @@
-import type { Currency } from "./currency.ts";
+import type { Code, Currency } from "./currency.ts";
+import { currencyFromCode } from "./currencies.ts";
 import { DivisionByZeroError, IncompatibleCurrenciesError } from "./errors.ts";
 import { round, type RoundingMode } from "./rounding.ts";
 
@@ -33,18 +34,202 @@ export class Money {
 
   /**
    * Creates an instance of Money.
+   *
    * @param amount - The amount of money, expressed as a safe integer number
    * of minor currency units (e.g. cents).
-   * @param currency - The currency of the money.
+   * @param currency - The currency of the money, either a Currency object
+   * or an ISO 4217 code string (resolved through the currency registry).
    * @throws TypeError if the amount is not a safe integer.
+   * @throws UnknownCurrencyError if `currency` is a string that does not
+   * match a known currency code.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(100, USD).currency.code; // "USD"
+   * new Money(100, "USD").currency.code; // "USD", resolved through the registry
+   * ```
    */
-  constructor(amount: number, currency: Currency) {
+  constructor(amount: number, currency: Currency | Code) {
     if (!Number.isSafeInteger(amount)) {
       throw new TypeError("Amount must be a safe integer");
     }
 
     this._amount = amount;
-    this._currency = currency;
+    this._currency = typeof currency === "string"
+      ? currencyFromCode(currency)
+      : currency;
+  }
+
+  /**
+   * Parses a decimal string into a Money, using exact string/BigInt
+   * arithmetic so no floating point noise is ever introduced.
+   *
+   * The input must be an optionally-signed sequence of digits, with an
+   * optional decimal point followed by more digits (e.g. `"10.50"`,
+   * `"-0.34"`, `"10"`). Thousands separators, currency symbols, exponent
+   * notation, and leading/trailing dots are rejected. Fractional digits
+   * beyond the currency's `decimalPlaces` are rounded away using `mode`.
+   *
+   * @param input - The decimal string to parse.
+   * @param currency - The currency of the money, either a Currency object
+   * or an ISO 4217 code string.
+   * @param mode - The rounding mode applied to any digits beyond
+   * `decimalPlaces`. Defaults to "half-even".
+   * @returns A new Money instance holding the parsed amount.
+   * @throws SyntaxError if `input` is not a valid monetary amount string.
+   * @throws TypeError if the parsed amount is not a safe integer.
+   * @throws UnknownCurrencyError if `currency` is a string that does not
+   * match a known currency code.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * Money.parse("10.50", USD).amount; // 1050
+   * Money.parse("-0.34", USD).amount; // -34
+   * ```
+   */
+  static parse(
+    input: string,
+    currency: Currency | Code,
+    mode: RoundingMode = "half-even",
+  ): Money {
+    const resolvedCurrency = typeof currency === "string"
+      ? currencyFromCode(currency)
+      : currency;
+    const dp = resolvedCurrency.decimalPlaces;
+
+    const match = input.trim().match(/^([+-])?(\d+)(?:\.(\d+))?$/);
+    if (!match) {
+      throw new SyntaxError(`Invalid monetary amount: "${input}"`);
+    }
+
+    const sign = match[1] === "-" ? -1 : 1;
+    const intDigits = match[2];
+    const fracDigits = match[3] ?? "";
+
+    const kept = fracDigits.slice(0, dp).padEnd(dp, "0");
+    const remainder = fracDigits.slice(dp);
+
+    let magnitude = BigInt(intDigits + kept);
+
+    const trimmedRemainder = remainder.replace(/0+$/, "");
+    if (trimmedRemainder.length > 0) {
+      const firstDigit = trimmedRemainder[0];
+      const classification = firstDigit > "5"
+        ? "above"
+        : firstDigit === "5"
+        ? (trimmedRemainder.length > 1 ? "above" : "half")
+        : "below";
+
+      let bump: boolean;
+      switch (mode) {
+        case "trunc":
+          bump = false;
+          break;
+        case "floor":
+          bump = sign < 0;
+          break;
+        case "ceil":
+          bump = sign > 0;
+          break;
+        case "half-away-from-zero":
+          bump = classification !== "below";
+          break;
+        case "half-even":
+        default:
+          bump = classification === "above" ||
+            (classification === "half" && magnitude % 2n === 1n);
+          break;
+      }
+
+      if (bump) magnitude += 1n;
+    }
+
+    const amount = sign * Number(magnitude);
+    if (!Number.isSafeInteger(amount)) {
+      throw new TypeError("Amount must be a safe integer");
+    }
+
+    return new Money(amount, resolvedCurrency);
+  }
+
+  /**
+   * Builds a Money from a decimal number, by routing it through
+   * {@linkcode Money.parse} via `String(value)`. This makes float dust
+   * behave correctly: `String(0.1 + 0.2)` is `"0.30000000000000004"`,
+   * which parses to exactly 30 cents rather than misrounding.
+   *
+   * Limitation: values whose `String()` form uses exponent notation
+   * (roughly `|value| >= 1e21`, or very small fractions) throw
+   * SyntaxError, since `Money.parse` rejects exponent notation. Such
+   * values are outside the safe money range anyway.
+   *
+   * @param value - The decimal number to convert. Must be finite.
+   * @param currency - The currency of the money, either a Currency object
+   * or an ISO 4217 code string.
+   * @param mode - The rounding mode applied to any digits beyond
+   * `decimalPlaces`. Defaults to "half-even".
+   * @returns A new Money instance holding the converted amount.
+   * @throws TypeError if `value` is not a finite number.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * Money.fromDecimal(10.5, USD).amount; // 1050
+   * Money.fromDecimal(0.1 + 0.2, USD).amount; // 30, not 29 or 31
+   * ```
+   */
+  static fromDecimal(
+    value: number,
+    currency: Currency | Code,
+    mode: RoundingMode = "half-even",
+  ): Money {
+    if (!Number.isFinite(value)) {
+      throw new TypeError("Value must be a finite number");
+    }
+
+    return Money.parse(String(value), currency, mode);
+  }
+
+  /**
+   * Reconstructs a Money from the shape produced by {@linkcode Money.toJSON},
+   * typically the result of `JSON.parse`. Accepts `unknown` deliberately,
+   * since that is the type of a `JSON.parse` result.
+   *
+   * @param value - The value to reconstruct a Money from.
+   * @returns A new Money instance.
+   * @throws TypeError if `value` is not a well-formed {@linkcode MoneyJSON}.
+   * @throws UnknownCurrencyError if `value.currency` does not match a known
+   * currency code.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * const original = new Money(1050, USD);
+   * const roundTripped = Money.fromJSON(JSON.parse(JSON.stringify(original)));
+   * roundTripped.equals(original); // true
+   * ```
+   */
+  static fromJSON(value: unknown): Money {
+    if (
+      typeof value !== "object" || value === null ||
+      !Number.isSafeInteger((value as MoneyJSON).amount) ||
+      typeof (value as MoneyJSON).currency !== "string"
+    ) {
+      throw new TypeError("Invalid Money JSON");
+    }
+
+    const { amount, currency } = value as MoneyJSON;
+    return new Money(amount, currencyFromCode(currency));
   }
 
   /**
@@ -399,6 +584,50 @@ export class Money {
     return new Money(Math.abs(this._amount), this._currency);
   }
 
+  /**
+   * Renders this money as a plain decimal string followed by its currency
+   * code, e.g. `"10.50 USD"`. Currencies with no minor unit render with no
+   * decimal point, e.g. `"100 JPY"`.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD, JPY } from "./currencies.ts";
+   *
+   * new Money(1050, USD).toString(); // "10.50 USD"
+   * new Money(-34, USD).toString(); // "-0.34 USD"
+   * new Money(100, JPY).toString(); // "100 JPY"
+   * `${new Money(1050, USD)}`; // "10.50 USD", template literals call toString
+   * ```
+   */
+  toString(): string {
+    const { sign, integer, decimal } = this.asDecimal;
+    const dp = this._currency.decimalPlaces;
+    const s = sign < 0 ? "-" : "";
+    const code = this._currency.code;
+
+    return dp === 0
+      ? `${s}${integer} ${code}`
+      : `${s}${integer}.${String(decimal).padStart(dp, "0")} ${code}`;
+  }
+
+  /**
+   * Returns the plain-object shape serialized by `JSON.stringify`: the
+   * integer minor-unit amount and the currency code. Reconstruct with
+   * {@linkcode Money.fromJSON}.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * JSON.stringify(new Money(1050, USD)); // '{"amount":1050,"currency":"USD"}'
+   * ```
+   */
+  toJSON(): MoneyJSON {
+    return { amount: this._amount, currency: this._currency.code };
+  }
+
   format(locale: string): string {
     return new Intl.NumberFormat(locale, {
       style: "currency",
@@ -407,4 +636,21 @@ export class Money {
       maximumFractionDigits: this._currency.decimalPlaces,
     }).format(this._amount / Math.pow(10, this._currency.decimalPlaces));
   }
+}
+
+/**
+ * The plain-object shape produced by {@linkcode Money.toJSON} and consumed
+ * by {@linkcode Money.fromJSON}: an integer minor-unit amount and an ISO
+ * 4217 currency code.
+ *
+ * @example
+ * ```typescript
+ * import type { MoneyJSON } from "./money.ts";
+ *
+ * const json: MoneyJSON = { amount: 1050, currency: "USD" };
+ * ```
+ */
+export interface MoneyJSON {
+  amount: number;
+  currency: Code;
 }

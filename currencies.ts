@@ -17,6 +17,7 @@
  * @module currencies
  */
 import { Code, type Currency } from "./currency.ts";
+import { UnknownCurrencyError } from "./errors.ts";
 
 /**
  * United Arab Emirates dirham (AED).
@@ -1439,6 +1440,16 @@ export const TOP: Currency = {
 } as const;
 
 /**
+ * Turkish lira (TRY)
+ */
+export const TRY: Currency = {
+  code: Code.TRY,
+  decimalPlaces: 2,
+  name: "Turkish lira",
+  symbol: "₺",
+} as const;
+
+/**
  * Trinidad and Tobago dollar (TTD)
  */
 export const TTD: Currency = {
@@ -1811,3 +1822,240 @@ export const ZWL: Currency = {
   name: "Zimbabwean dollar (fifth)",
   symbol: "$",
 } as const;
+
+/**
+ * Registry of every currency this module exports, keyed by its ISO 4217
+ * code. Typing this as `Record<Code, Currency>` makes TypeScript enforce
+ * that every {@linkcode Code} value has an entry.
+ *
+ * @example
+ * ```typescript
+ * import { CURRENCIES } from "./currencies.ts";
+ *
+ * console.log(CURRENCIES.USD.name); // "United States dollar"
+ * ```
+ */
+export const CURRENCIES: Readonly<Record<Code, Currency>> = {
+  AED,
+  AFN,
+  ALL,
+  AMD,
+  ANG,
+  AOA,
+  ARS,
+  AUD,
+  AWG,
+  AZN,
+  BAM,
+  BBD,
+  BDT,
+  BGN,
+  BHD,
+  BIF,
+  BMD,
+  BND,
+  BOB,
+  BOV,
+  BRL,
+  BSD,
+  BTN,
+  BWP,
+  BYN,
+  BZD,
+  CAD,
+  CDF,
+  CHE,
+  CHF,
+  CHW,
+  CLF,
+  CLP,
+  COP,
+  COU,
+  CRC,
+  CUC,
+  CUP,
+  CVE,
+  CZK,
+  DJF,
+  DKK,
+  DOP,
+  DZD,
+  EGP,
+  ERN,
+  ETB,
+  EUR,
+  FJD,
+  FKP,
+  GBP,
+  GEL,
+  GHS,
+  GIP,
+  GMD,
+  GNF,
+  GTQ,
+  GYD,
+  HKD,
+  HNL,
+  HTG,
+  HUF,
+  IDR,
+  ILS,
+  INR,
+  IQD,
+  IRR,
+  ISK,
+  JMD,
+  JOD,
+  JPY,
+  KES,
+  KGS,
+  KHR,
+  KMF,
+  KPW,
+  KRW,
+  KWD,
+  KYD,
+  KZT,
+  LAK,
+  LBP,
+  LKR,
+  LRD,
+  LSL,
+  LYD,
+  MAD,
+  MDL,
+  MGA,
+  MKD,
+  MMK,
+  MNT,
+  MOP,
+  MRU,
+  MUR,
+  MVR,
+  MWK,
+  MXN,
+  MXV,
+  MYR,
+  MZN,
+  NAD,
+  NGN,
+  NIO,
+  NOK,
+  NPR,
+  NZD,
+  OMR,
+  PAB,
+  PEN,
+  PGK,
+  PHP,
+  PKR,
+  PLN,
+  PYG,
+  QAR,
+  RON,
+  RSD,
+  CNY,
+  RUB,
+  RWF,
+  SAR,
+  SBD,
+  SCR,
+  SDG,
+  SEK,
+  SGD,
+  SHP,
+  SLE,
+  SLL,
+  SOS,
+  SRD,
+  SSP,
+  STN,
+  SVC,
+  SYP,
+  SZL,
+  THB,
+  TJS,
+  TMT,
+  TND,
+  TOP,
+  TRY,
+  TTD,
+  TWD,
+  TZS,
+  UAH,
+  UGX,
+  USD,
+  USN,
+  UYI,
+  UYU,
+  UYW,
+  UZS,
+  VED,
+  VES,
+  VND,
+  VUV,
+  WST,
+  XAF,
+  XAG,
+  XAU,
+  XBA,
+  XBB,
+  XBC,
+  XBD,
+  XCD,
+  XDR,
+  XOF,
+  XPD,
+  XPF,
+  XPT,
+  XSU,
+  XTS,
+  XUA,
+  XXX,
+  YER,
+  ZAR,
+  ZMW,
+  ZWL,
+};
+
+/**
+ * Strict type guard for {@linkcode Code}. Does not normalize case: a guard
+ * that accepted "usd" would claim "usd" is assignable to Code, which is
+ * false. Use {@linkcode currencyFromCode} for case-insensitive resolution
+ * of runtime strings.
+ *
+ * @example
+ * ```typescript
+ * import { isCurrencyCode } from "./currencies.ts";
+ *
+ * isCurrencyCode("USD"); // true
+ * isCurrencyCode("usd"); // false, strict
+ * isCurrencyCode("ZZZ"); // false
+ * ```
+ */
+export function isCurrencyCode(code: string): code is Code {
+  return code in CURRENCIES;
+}
+
+/**
+ * Resolves a currency code string to its {@linkcode Currency}, normalizing
+ * case so that runtime strings like `"usd"` still resolve.
+ *
+ * @param code - The currency code to resolve, case-insensitive.
+ * @returns The matching Currency.
+ * @throws UnknownCurrencyError if the code does not match a known currency.
+ *
+ * @example
+ * ```typescript
+ * import { currencyFromCode } from "./currencies.ts";
+ *
+ * currencyFromCode("usd").code; // "USD"
+ * ```
+ */
+export function currencyFromCode(code: string): Currency {
+  const normalized = code.toUpperCase();
+  if (!isCurrencyCode(normalized)) {
+    throw new UnknownCurrencyError(`Unknown currency code: ${code}`);
+  }
+  return CURRENCIES[normalized];
+}

@@ -14,6 +14,11 @@
  */
 export { Code, type Currency } from "./currency.ts";
 export * from "./currencies.ts";
-export { Money } from "./money.ts";
+export { Money, type MoneyJSON } from "./money.ts";
 export { add, divide, multiply, subtract } from "./operations.ts";
-export { DivisionByZeroError, IncompatibleCurrenciesError } from "./errors.ts";
+export {
+  DivisionByZeroError,
+  IncompatibleCurrenciesError,
+  UnknownCurrencyError,
+} from "./errors.ts";
+export { round, type RoundingMode } from "./rounding.ts";
