@@ -1,9 +1,10 @@
 /**
- * This file defines various currency constants, each representing a specific currency.
+ * This file defines a currency constant for every ISO 4217 currency code.
  * Each currency is represented as an object with the following properties:
- * - `code`: The currency code as defined in the `CurrencyCode` enum.
- * - `decimalDigits`: The number of decimal digits used by the currency.
+ * - `code`: The currency code, one of the values of {@linkcode Code}.
+ * - `decimalPlaces`: The number of decimal places used by the currency.
  * - `name`: The full name of the currency.
+ * - `symbol`: The currency symbol (e.g. `$`, `€`).
  *
  * Example usage:
  *
@@ -11,7 +12,7 @@
  * import { USD, EUR } from "./currencies.ts";
  *
  * console.log(USD.name); // "United States dollar"
- * console.log(EUR.decimalDigits); // 2
+ * console.log(EUR.decimalPlaces); // 2
  * ```
  *
  * @module currencies

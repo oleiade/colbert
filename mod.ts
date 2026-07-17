@@ -2,15 +2,16 @@
  * @file mod.ts
  * @module colbert
  *
- * This module serves as the main entry point for the colbert library.
- * It re-exports types and functions related to currency and monetary operations.
+ * This module is the main entry point for the colbert library. It re-exports
+ * everything needed to construct, manipulate, compare, and format monetary
+ * values.
  *
- * @exports {Currency, Code} from "./currency.ts" - Types and constants for currency representation.
- * @exports * from "./currencies.ts" - All exports from the currencies module.
- * @exports {add, subtract, multiply, divide} from "./operations.ts" -
- *          Functions for monetary calculations and error handling.
- * @exports {Money} from "./money.ts" - Class representing a monetary value with a specific currency.
- * @exports {IncompatibleCurrenciesError, DivisionByZeroError} from "./errors.ts" - Custom error classes for currency operations.
+ * @exports {Code, Currency} from "./currency.ts" - Currency code constant and interface.
+ * @exports * from "./currencies.ts" - Per-currency consts, the CURRENCIES registry, and lookup helpers.
+ * @exports {Money, MoneyJSON} from "./money.ts" - The Money class and its JSON shape.
+ * @exports {add, subtract, multiply, divide, sum} from "./operations.ts" - Free-function wrappers around Money's arithmetic methods.
+ * @exports {IncompatibleCurrenciesError, DivisionByZeroError, UnknownCurrencyError} from "./errors.ts" - Error classes thrown by Money and the currency registry.
+ * @exports {round, RoundingMode} from "./rounding.ts" - The rounding primitive and its mode type.
  */
 export { Code, type Currency } from "./currency.ts";
 export * from "./currencies.ts";

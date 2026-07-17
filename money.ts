@@ -6,19 +6,21 @@ import { round, type RoundingMode } from "./rounding.ts";
 /**
  * Represents a monetary value with a specific currency.
  *
+ * Amounts are stored as safe integers in minor currency units (e.g. cents
+ * for USD), never as floating point decimals. Every method returns a new
+ * Money instance; existing instances are never mutated.
+ *
  * @example
  * ```typescript
- * import { Money, add, subtract, multiply, divide, IncompatibleCurrenciesError, DivisionByZeroError } from "./money.ts";
- * import { Currency } from "./currency.ts";
+ * import { Money, USD } from "./mod.ts";
  *
- * const usd = new Currency("USD");
- * const money1 = new Money(100, usd);
- * const money2 = new Money(50, usd);
+ * const money1 = new Money(100, USD);
+ * const money2 = new Money(50, USD);
  *
- * const sum = add(money1, money2); // Money { amount: 150, currency: Currency { code: "USD" } }
- * const difference = subtract(money1, money2); // Money { amount: 50, currency: Currency { code: "USD" } }
- * const product = multiply(money1, 2); // Money { amount: 200, currency: Currency { code: "USD" } }
- * const quotient = divide(money1, 2); // Money { amount: 50, currency: Currency { code: "USD" } }
+ * const sum = money1.add(money2); // Money { amount: 150, currency: USD }
+ * const difference = money1.subtract(money2); // Money { amount: 50, currency: USD }
+ * const product = money1.multiply(2); // Money { amount: 200, currency: USD }
+ * const quotient = money1.divide(2); // Money { amount: 50, currency: USD }
  * ```
  */
 export class Money {
@@ -258,6 +260,22 @@ export class Money {
     return this._amount;
   }
 
+  /**
+   * Returns the amount as a floating point decimal number (e.g. 10.5 for
+   * 1050 minor units of USD). Prefer {@linkcode Money.asDecimal} or
+   * {@linkcode Money.toString} for display or serialization: dividing by a
+   * power of ten can reintroduce floating point imprecision, and precision
+   * can degrade beyond 2^53 minor units (amounts that large are already
+   * rejected by the constructor).
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(1050, USD).asFloat; // 10.5
+   * ```
+   */
   get asFloat(): number {
     return Number(this._amount) / Math.pow(10, this._currency.decimalPlaces);
   }
