@@ -15,7 +15,7 @@
 export { Code, type Currency } from "./currency.ts";
 export * from "./currencies.ts";
 export { Money, type MoneyJSON } from "./money.ts";
-export { add, divide, multiply, subtract } from "./operations.ts";
+export { add, divide, multiply, subtract, sum } from "./operations.ts";
 export {
   DivisionByZeroError,
   IncompatibleCurrenciesError,

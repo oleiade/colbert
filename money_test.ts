@@ -552,6 +552,132 @@ Deno.test("Money.toString", async (t) => {
   });
 });
 
+Deno.test("Money.allocate", async (t) => {
+  const cases: Array<
+    [amount: number, ratios: number[], expected: number[]]
+  > = [
+    [100, [1, 1, 1], [34, 33, 33]],
+    [100, [70, 30], [70, 30]],
+    [101, [1, 1], [51, 50]],
+    [5, [3, 7], [2, 3]],
+    [-100, [1, 1, 1], [-34, -33, -33]],
+    [0, [1, 2], [0, 0]],
+    [100, [0, 1], [0, 100]],
+  ];
+
+  for (const [amount, ratios, expected] of cases) {
+    await t.step(
+      `allocates ${amount} over [${ratios}] as [${expected}]`,
+      () => {
+        const got = new Money(amount, USD).allocate(ratios).map((m) =>
+          m.amount
+        );
+
+        assertEquals(got, expected);
+      },
+    );
+  }
+
+  await t.step("split(3) matches allocate([1, 1, 1])", () => {
+    assertEquals(
+      new Money(100, USD).split(3).map((m) => m.amount),
+      [34, 33, 33],
+    );
+  });
+
+  await t.step("split(7) sums exactly and stays within one unit", () => {
+    const parts = new Money(1000, JPY).split(7);
+    const amounts = parts.map((m) => m.amount);
+
+    assertEquals(amounts.reduce((a, b) => a + b, 0), 1000);
+    for (const a of amounts) {
+      assertEquals(a === 142 || a === 143, true);
+    }
+  });
+
+  await t.step("allocate throws RangeError for an empty array", () => {
+    assertThrows(
+      () => new Money(100, USD).allocate([]),
+      RangeError,
+      "Ratios must be a non-empty array of non-negative finite numbers with a positive sum",
+    );
+  });
+
+  await t.step("allocate throws RangeError for a negative ratio", () => {
+    assertThrows(
+      () => new Money(100, USD).allocate([-1, 2]),
+      RangeError,
+      "Ratios must be a non-empty array of non-negative finite numbers with a positive sum",
+    );
+  });
+
+  await t.step("allocate throws RangeError when ratios sum to zero", () => {
+    assertThrows(
+      () => new Money(100, USD).allocate([0, 0]),
+      RangeError,
+      "Ratios must be a non-empty array of non-negative finite numbers with a positive sum",
+    );
+  });
+
+  await t.step("allocate throws RangeError for a non-finite ratio", () => {
+    assertThrows(
+      () => new Money(100, USD).allocate([NaN, 1]),
+      RangeError,
+      "Ratios must be a non-empty array of non-negative finite numbers with a positive sum",
+    );
+  });
+
+  await t.step("split throws RangeError for zero parts", () => {
+    assertThrows(
+      () => new Money(100, USD).split(0),
+      RangeError,
+      "Parts must be a positive integer",
+    );
+  });
+
+  await t.step("split throws RangeError for negative parts", () => {
+    assertThrows(
+      () => new Money(100, USD).split(-1),
+      RangeError,
+      "Parts must be a positive integer",
+    );
+  });
+
+  await t.step("split throws RangeError for a non-integer parts count", () => {
+    assertThrows(
+      () => new Money(100, USD).split(2.5),
+      RangeError,
+      "Parts must be a positive integer",
+    );
+  });
+
+  await t.step(
+    "exactness sweep: allocated parts always sum to the original amount",
+    () => {
+      const amounts = [1, 7, 99, 100, 101, 999, 12345, 982451];
+      const ratioSets = [
+        [1, 1, 1],
+        [1, 2, 3],
+        [7, 3],
+        [1, 1, 1, 1, 1, 1, 1],
+        [2, 5, 93],
+      ];
+
+      for (const amount of amounts) {
+        for (const ratios of ratioSets) {
+          const parts = new Money(amount, USD).allocate(ratios);
+          const total = parts.reduce((acc, m) => acc + m.amount, 0);
+
+          assertEquals(total, amount);
+          for (const m of parts) {
+            assertEquals(Number.isInteger(m.amount), true);
+          }
+        }
+      }
+    },
+  );
+});
+
 Deno.test("Money JSON round trip", async (t) => {
   await t.step(
     "toJSON/JSON.stringify produces amount and currency code",

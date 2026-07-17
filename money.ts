@@ -585,6 +585,103 @@ export class Money {
   }
 
   /**
+   * Splits this money into shares proportional to `ratios`, without
+   * creating or destroying minor units.
+   *
+   * Uses the largest-remainder method: each share first gets the floor of
+   * its exact proportional amount, then the leftover minor units (at most
+   * `ratios.length - 1` of them) are handed out one at a time to the shares
+   * with the largest fractional remainder, breaking ties by the lower
+   * index.
+   *
+   * Guarantees:
+   * - The returned amounts always sum to exactly `this.amount`.
+   * - The returned array has the same length and order as `ratios`.
+   * - Leftover units go to the largest fractional remainders first; ties
+   *   are broken by lower index in `ratios`.
+   *
+   * A single share's amount can be off by one minor unit from its true
+   * proportional share in pathological floating point cases, but the sum
+   * across all shares is always exact.
+   *
+   * @param ratios - The relative weight of each share. Must be a
+   * non-empty array of non-negative finite numbers with a positive sum.
+   * @returns An array of Money instances, one per ratio, summing exactly
+   * to this money's amount.
+   * @throws RangeError if `ratios` is empty, contains a non-finite or
+   * negative number, or sums to zero.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(100, USD).allocate([1, 1, 1]).map((m) => m.amount); // [34, 33, 33]
+   * new Money(5, USD).allocate([3, 7]).map((m) => m.amount); // [2, 3]
+   * ```
+   */
+  allocate(ratios: readonly number[]): Money[] {
+    if (
+      ratios.length === 0 ||
+      ratios.some((r) => !Number.isFinite(r) || r < 0) ||
+      ratios.reduce((a, b) => a + b, 0) <= 0
+    ) {
+      throw new RangeError(
+        "Ratios must be a non-empty array of non-negative finite numbers with a positive sum",
+      );
+    }
+
+    const total = ratios.reduce((a, b) => a + b, 0);
+    const negative = this._amount < 0;
+    const work = Math.abs(this._amount);
+    const exact = ratios.map((r) => (work * r) / total);
+    const base = exact.map(Math.floor);
+    let remainder = work - base.reduce((a, b) => a + b, 0);
+    const order = exact
+      .map((value, index) => ({ fraction: value - base[index], index }))
+      .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+
+    for (const { index } of order) {
+      if (remainder === 0) break;
+      base[index] += 1;
+      remainder -= 1;
+    }
+    base[0] += remainder; // float-slop safety net; mathematically remainder is 0 here
+
+    return base.map((units) =>
+      new Money(negative ? -units : units, this._currency)
+    );
+  }
+
+  /**
+   * Splits this money into `parts` equal shares (as equal as integer
+   * minor units allow), using {@linkcode Money.allocate} with an array of
+   * `parts` equal ratios of 1. Carries the same exactness and ordering
+   * guarantees as `allocate`.
+   *
+   * @param parts - The number of shares to split into. Must be a
+   * positive integer.
+   * @returns An array of `parts` Money instances summing exactly to this
+   * money's amount.
+   * @throws RangeError if `parts` is not a positive integer.
+   *
+   * @example
+   * ```typescript
+   * import { Money } from "./money.ts";
+   * import { USD } from "./currencies.ts";
+   *
+   * new Money(100, USD).split(3).map((m) => m.amount); // [34, 33, 33]
+   * ```
+   */
+  split(parts: number): Money[] {
+    if (!Number.isInteger(parts) || parts <= 0) {
+      throw new RangeError("Parts must be a positive integer");
+    }
+
+    return this.allocate(new Array(parts).fill(1));
+  }
+
+  /**
    * Renders this money as a plain decimal string followed by its currency
    * code, e.g. `"10.50 USD"`. Currencies with no minor unit render with no
    * decimal point, e.g. `"100 JPY"`.

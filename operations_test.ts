@@ -7,6 +7,7 @@ import {
   divide,
   multiply,
   subtract,
+  sum,
 } from "./operations.ts";
 import { DivisionByZeroError, IncompatibleCurrenciesError } from "./mod.ts";
 
@@ -201,6 +202,37 @@ Deno.test("divide", async (t) => {
   await t.step("dividing a zero-decimal currency amount should succeed", () => {
     assertEquals(divide(new Money(1000, JPY), 3).amount, 333);
   });
+});
+
+Deno.test("sum", async (t) => {
+  await t.step("adds up all the moneys in the array", () => {
+    const monies = [new Money(10, USD), new Money(20, USD), new Money(30, USD)];
+
+    assertEquals(sum(monies).amount, 60);
+  });
+
+  await t.step("a single element returns an equal money", () => {
+    assertEquals(sum([new Money(10, USD)]).amount, 10);
+  });
+
+  await t.step("throws TypeError for an empty array", () => {
+    assertThrows(
+      () => sum([]),
+      TypeError,
+      "Cannot sum an empty array of moneys",
+    );
+  });
+
+  await t.step(
+    "throws IncompatibleCurrenciesError on currency mismatch",
+    () => {
+      assertThrows(
+        () => sum([new Money(10, USD), new Money(20, EUR)]),
+        IncompatibleCurrenciesError,
+        "Cannot add two moneys with different currencies",
+      );
+    },
+  );
 });
 
 Deno.test("bankersRounding", async (t) => {
