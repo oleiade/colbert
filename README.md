@@ -25,18 +25,27 @@ It runs anywhere TypeScript runs: Deno, Node.js, and browsers.
 
 ## Install
 
-Colbert is published on [JSR](https://jsr.io/@oleiade/colbert):
+Colbert is published on [JSR](https://jsr.io/@oleiade/colbert). It runs in
+Deno, Node.js, and browser bundlers, through JSR's npm compatibility.
+
+**Deno:**
 
 ```bash
 deno add jsr:@oleiade/colbert
-# or, from an npm-based project
+```
+
+**Node.js, or any npm-based project (Vite, Next.js, Bun, and so on):**
+
+```bash
 npx jsr add @oleiade/colbert
 ```
 
-Colbert is also published on npm as of `v0.12.0`:
+This adds `@oleiade/colbert` to your `package.json` and points your package
+manager at JSR to resolve it. From there you import it like any other package,
+exactly as shown throughout this README:
 
-```bash
-npm install @oleiade/colbert
+```typescript
+import { Money } from "@oleiade/colbert";
 ```
 
 ## Quick start
