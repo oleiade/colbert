@@ -5,11 +5,9 @@
   "license": "MIT",
   "tasks": {
     "test": "deno test",
-    "check": "deno fmt --check --ignore=\"**/*.md\" && deno lint && deno check mod.ts && deno test",
-    "build:npm": "deno run -A scripts/build_npm.ts"
+    "check": "deno fmt --check --ignore=\"**/*.md\" && deno lint && deno check mod.ts && deno test"
   },
   "imports": {
-    "@std/assert": "jsr:@std/assert@1",
-    "@deno/dnt": "jsr:@deno/dnt@^0.42"
+    "@std/assert": "jsr:@std/assert@1"
   }
 }
